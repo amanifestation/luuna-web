@@ -974,6 +974,9 @@ html.hasann{scroll-padding-top:106px}
 @media(max-width:860px){.resg{grid-template-columns:1fr}.resi{margin-top:16px}.resbox{border-radius:26px;padding:16px}}
 @media(max-width:600px){.restl b{font-size:20px}.resth button{width:100px}.ressec .wrap{padding-left:14px;padding-right:14px}}
 @media(prefers-reduced-motion:reduce){.pl-hint i{animation:none}}
+/* 31l: free consultation straight to the booking pop-up */
+.form .cbook{width:100%;margin-bottom:4px;white-space:normal;line-height:1.3}
+.orline{display:flex;align-items:center;gap:10px;margin:14px 0 6px;font-size:12.5px;color:var(--ink-3)}.orline::before,.orline::after{content:'';flex:1;height:1px;background:var(--line)}
 </style>
 </head>
 <body>
@@ -1063,6 +1066,7 @@ const TX={
   freeC:'Free consultation',sendWa:'Ask on WhatsApp',clearSel:'Clear',nTreat:n=>n+' treatment'+(n===1?'':'s'),showAll:n=>'See all '+n,less:'Show less',concernsL:'Skin concerns',skinL:'Skin type',
   offer:'Limited offer',claimNow:'Claim now',dismiss:'Close',prev:'Previous',next:'Next',map:n=>'Map of '+n}};
 const T=k=>TX[LANG][k]!==undefined?TX[LANG][k]:TX.ms[k];
+Object.assign(TX.ms,{cBook:'Book konsultasi percuma',orForm:'atau minta kami WhatsApp anda'});Object.assign(TX.en,{cBook:'Book a free consultation',orForm:'or ask us to WhatsApp you'});
 const pick=(ms,en)=>LANG==='en'&&en?en:ms;
 
 /* ---------- tiny helpers ---------- */
@@ -1303,7 +1307,7 @@ function render(){
  h+='<section class="sec" id="konsultasi" style="padding-top:0"><div class="wrap"><div class="final"><div class="rv0"><span class="eyebrow" style="color:var(--gold)">'+T('cEy')+'</span>'+
   '<h2 style="margin:12px 0 12px">'+T('cH')+'</h2><p>'+T('cP')+'</p>'+
   '<ul class="ticks dark" style="margin-top:16px;flex-direction:column;gap:8px">'+T('cT').map(x=>'<li><span class="tk">'+ic('check',12)+'</span>'+x+'</li>').join('')+'</ul></div>'+
-  '<div class="form rv0" id="fbox">'+formHTML('f',{})+'</div></div></div></section>';
+  '<div class="form rv0" id="fbox">'+(P.bookOn?'<button type="button" class="btn pri cbook" data-go="cbook">'+ic('cal',18)+T('cBook')+'</button><div class="orline"><span>'+T('orForm')+'</span></div>':'')+formHTML('f',{})+'</div></div></div></section>';
  h+=newsHTML();h+=footHTML();
  h+='<div class="bar" id="bar"><button class="btn wa" data-go="wa">'+ic('wa',18)+'WhatsApp</button><button class="btn pri" data-go="book">'+ic('cal',18)+esc(CTA1.length<=20?CTA1:(P.bookOn?T('bookShort'):T('bookShort2')))+'</button></div>'+
   '<button class="fwa" data-go="wa" aria-label="WhatsApp">'+ic('wa',28)+'</button>';
@@ -1512,10 +1516,13 @@ function bookUrl(br,svc){const u=new URL(APPBASE);u.search='';const q=new URLSea
   if(a.first||a.last)q.set('la',b64({f:a.first||null,l:a.last||null,p:a.lpAt||''}));
   const L=JSON.parse(localStorage.getItem('luunaLead')||'null');if(L&&L.id)q.set('ll',b64(L));}catch(e){}}
  u.search=q.toString();return u.toString();}
-function book(svc,brId){
+function book(svc,brId,opt){
  if(!P.bookOn||(svc&&svcOf(svc)&&svcOf(svc).b===false))return waSheet(svc&&svcOf(svc)?T('wantBook')(svcOf(svc).n):T('wantRes'));
  const brs=P.branches||[];
- const go=b=>{hit('book');track('book',{content_name:svc&&svcOf(svc)?svcOf(svc).n:''});if(PREVIEW){alertPv(bookUrl(b,svc));return;}location.href=bookUrl(b,svc);};
+ /* 31l: the booking form opens in a pop-up on this page (book.js from the app). The ad pixels hear about the booking when it is actually sent, not on the click. */
+ const go=b=>{hit('book');let u=bookUrl(b,svc);if(opt&&opt.consult)u+=(u.indexOf('?')<0?'?':'&')+'c=1';if(PREVIEW){alertPv(u);return;}
+  if(window.LuunaBook&&window.LuunaBook.open){window.LuunaBook.open({url:u});return;}
+  track('book',{content_name:svc&&svcOf(svc)?svcOf(svc).n:''});location.href=u;};
  if(brId||brs.length<2)return go(brId||(brs[0]||{}).id||'');
  sheet('<h3>'+T('pickBr')+'</h3><p class="lead">'+T('pickBrP')+'</p><div class="brpick">'+brs.map(b=>'<button data-pick="'+esc(b.id)+'">'+ic('pin',20)+'<span><b>'+esc(b.name)+'</b><small>'+esc(b.addr||'')+'</small></span></button>').join('')+'</div>');
  SHEET.querySelectorAll('[data-pick]').forEach(x=>x.onclick=()=>{closeSheet();go(x.dataset.pick);});
@@ -1541,6 +1548,7 @@ document.addEventListener('click',e=>{
  else if(t.dataset.catopen!==undefined){const c=t.dataset.catopen;CATOPEN.has(c)?CATOPEN.delete(c):CATOPEN.add(c);paintSvcs();}
  else if(t.dataset.go==='book'){closeSheet();book();}
  else if(t.dataset.go==='wa')waSheet();
+ else if((t.dataset.go==='consult'||t.dataset.go==='cbook')&&P.bookOn){closeSheet();book('','',{consult:true});}
  else if(t.dataset.go==='consult'){closeSheet();const el=document.getElementById('konsultasi');if(el){el.scrollIntoView({behavior:'smooth'});setTimeout(()=>{const n=document.getElementById('f-n');if(n)n.focus({preventScroll:true});},650);}}
  else if(t.dataset.prob){const k=t.dataset.prob,f=document.getElementById('cari');if(f&&(P.concerns||[]).some(c=>c.id===k)){SELK.clear();SELK.add(k);SELS='';paintFinder();f.scrollIntoView({behavior:'smooth'});}else{const r=document.getElementById('rawatan');if(r)r.scrollIntoView({behavior:'smooth'});}}
  else if(t.dataset.offer)offerSheet();
@@ -2449,5 +2457,6 @@ capture();
 })();
 })();
 </script>
+<script src="https://app.luuna.my/book.js" data-branch="b1" defer></script>
 </body>
 </html>
